@@ -13,6 +13,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -426,6 +427,15 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 	// l: one that takes the gateway only from how it is started, config
 	// as the agent names it
 	l := newLaunch(d, at.native(f.path))
+	// gw is the gateway the agent's launch carries: agy's takes billion-context's
+	// prefix while its lane is on (AgyThrough), as the built-in's does — its
+	// endpoint comes from the launch alone, there is no file to put it in
+	gw := func() string {
+		if id == "agy" && !distro {
+			return agyBase(at.gw(), distro)
+		}
+		return at.gw()
+	}
 	gkey := func() string { return agentKeyAt(id, at.gw()) }
 	// only: the agent picks its model itself among those connect writes
 	// (#2374), so magpie writes no model, and the switch is its one field;
@@ -642,7 +652,7 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 			if read == "" {
 				held = magpieModel()
 			}
-			return l.distroFunction(kind, l.vars(at.gw(), gkey()), read, file, held)
+			return l.distroFunction(kind, l.vars(gw(), gkey()), read, file, held)
 		}}
 	}
 	// shell gives the shells the function while the agent is on magpie's
@@ -667,7 +677,7 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 			if m == "" {
 				return d.Notice
 			}
-			cmd := l.command(at.gw(), gkey(), m, !distro && runtime.GOOS == "windows")
+			cmd := l.command(gw(), gkey(), m, !distro && runtime.GOOS == "windows")
 			if in := lsh.in(); len(in) > 0 {
 				for i := range in {
 					if distro {
@@ -831,7 +841,7 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 			if m == "" {
 				return ""
 			}
-			return l.command(at.gw(), gkey(), m, !distro && runtime.GOOS == "windows")
+			return l.command(gw(), gkey(), m, !distro && runtime.GOOS == "windows")
 		}
 		a.Typed = func() string {
 			if magpieModel() == "" || len(lsh.in()) == 0 {
@@ -842,7 +852,7 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 		a.Start = func() Starting {
 			s := Starting{Bin: l.bin, Flag: l.flag, Plain: slices.Clone(l.plain)}
 			if m := magpieModel(); m != "" {
-				s.Env, s.Model, s.Args = l.vars(at.gw(), gkey()), m, slices.Clone(l.args)
+				s.Env, s.Model, s.Args = l.vars(gw(), gkey()), m, slices.Clone(l.args)
 			}
 			return s
 		}
@@ -858,6 +868,16 @@ func plugged(at place, p *agentplug.Agent) *Agent {
 		// the plugin's agy reads the Antigravity app's gateway as the
 		// built-in's does
 		a.ThroughApp = agyThroughApp(at)
+		// billion-context's prefix rides the launch, as the built-in's:
+		// the plugin keeps no more of its own than the built-in did
+		if !distro {
+			a.through = func(prefix string) error {
+				if prefix != "" && !strings.HasPrefix(get(), magpieID+"/") {
+					return errors.New("connect Antigravity CLI to magpie first: pick one of magpie's models for it on the Agents page")
+				}
+				return agyThroughSet(prefix)
+			}
+		}
 	}
 	a.Fields = append(a.Fields, keep.fields(a.Fields)...)
 	return atomic(a, paths...)
