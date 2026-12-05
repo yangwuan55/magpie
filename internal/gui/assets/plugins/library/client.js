@@ -2648,7 +2648,7 @@ magpie.plugin("library", (ctx) => {
       list.append(row);
     }
     if (far.length) list.append(foldedRow(far, () => { opened.add("bili"); render(); }, t("Not set up")));
-    if (!rows.length) list.append(el("div", "lib-none", t("None of your agents can use billion-context with magpie: Pi, omp, OpenCode, Claude Code, Hermes, DeepSeek Harness or Zed.")));
+    if (!rows.length) list.append(el("div", "lib-none", t("None of your agents can use billion-context with magpie: Pi, omp, OpenCode, Claude Code, Hermes, DeepSeek Harness, Zed or Antigravity CLI.")));
     body.append(list);
     if (bili.path && biliSet?.path) biliSettings(body);
   }
